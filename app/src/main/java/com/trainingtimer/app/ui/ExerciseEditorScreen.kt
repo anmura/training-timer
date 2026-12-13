@@ -122,10 +122,17 @@ private fun UsesWeightRow(on: Boolean, onChange: (Boolean) -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ExerciseEditorScreen(existing: Exercise?, data: AppData, onClose: () -> Unit, onEditEquipment: (String) -> Unit) {
+fun ExerciseEditorScreen(
+    existing: Exercise?,
+    data: AppData,
+    onClose: () -> Unit,
+    onEditEquipment: (String) -> Unit,
+    initialName: String = "",
+    onSaved: (String) -> Unit = {},
+) {
     val categories = data.categories
     val context = LocalContext.current
-    var name by rememberSaveable { mutableStateOf(existing?.name ?: "") }
+    var name by rememberSaveable { mutableStateOf(existing?.name ?: initialName) }
     var icon by rememberSaveable { mutableStateOf(existing?.icon ?: "plank") }
     var selectedCats by rememberIdList(existing?.categories ?: emptyList())
     var selectedEquipment by rememberIdList(existing?.equipment ?: emptyList())
@@ -151,9 +158,10 @@ fun ExerciseEditorScreen(existing: Exercise?, data: AppData, onClose: () -> Unit
             n.isEmpty() -> error = "Enter a name"
             Repo.nameExists(n, existing?.id) -> error = "An exercise with this name already exists"
             else -> {
+                val id = existing?.id ?: newId()
                 Repo.saveExercise(
                     Exercise(
-                        existing?.id ?: newId(),
+                        id,
                         n,
                         icon,
                         selectedCats.filter { id -> categories.any { it.id == id } },
@@ -161,6 +169,7 @@ fun ExerciseEditorScreen(existing: Exercise?, data: AppData, onClose: () -> Unit
                         selectedEquipment.filter { id -> data.equipment.any { it.id == id } },
                     ),
                 )
+                onSaved(id)
                 onClose()
             }
         }

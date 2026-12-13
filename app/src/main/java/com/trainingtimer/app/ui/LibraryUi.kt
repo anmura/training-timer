@@ -243,7 +243,7 @@ fun CategoryDotTile(color: String) {
 // ---------- pickers ----------
 
 @Composable
-private fun PickerNewRow(label: String, onClick: () -> Unit) {
+internal fun PickerNewRow(label: String, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()

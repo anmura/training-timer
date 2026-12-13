@@ -1,5 +1,9 @@
 package com.trainingtimer.app.ui
 
+import androidx.compose.ui.window.DialogProperties
+
+import androidx.compose.ui.window.Dialog
+
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -145,6 +149,7 @@ fun ComplexEditorScreen(existing: Complex?, data: AppData, onClose: () -> Unit) 
 
     if (step == 1) {
         SelectExercisesStep(
+            data = data,
             exercises = data.exercises,
             categories = data.categories,
             selected = draft.selected,
@@ -183,6 +188,7 @@ fun ComplexEditorScreen(existing: Complex?, data: AppData, onClose: () -> Unit) 
 
 @Composable
 private fun SelectExercisesStep(
+    data: AppData,
     exercises: List<Exercise>,
     categories: List<Category>,
     selected: SnapshotStateList<String>,
@@ -201,6 +207,13 @@ private fun SelectExercisesStep(
     var eqFilter by remember { mutableStateOf<String?>(null) }
     val equipment = Repo.state.value.equipment
     val shown = searched.inCategory(catFilter).withEquipment(eqFilter)
+    var creating by remember { mutableStateOf<String?>(null) }
+    creating?.let { name ->
+        NewExerciseDialog(data, name, onDismiss = { creating = null }) { id ->
+            selected.add(id)
+            query = ""; catFilter = null; eqFilter = null
+        }
+    }
     Column(
         Modifier
             .fillMaxSize()
@@ -213,16 +226,27 @@ private fun SelectExercisesStep(
         }
         CategoryFilterRow(categories, searched.withEquipment(eqFilter), catFilter, { catFilter = it }, Modifier.padding(bottom = 8.dp))
         EquipmentFilterRow(equipment, searched.inCategory(catFilter), eqFilter, { eqFilter = it }, Modifier.padding(bottom = 8.dp))
-        if (sorted.isEmpty()) {
-            EmptyState("Your library is empty", "Add exercises on the Exercises tab first.", Modifier.weight(1f))
-        } else if (shown.isEmpty()) {
-            EmptyState("Nothing found", if (query.isNotBlank()) "No exercise matches “${query.trim()}”." else "No exercises in this category yet.", Modifier.weight(1f))
-        } else {
+        run {
             LazyColumn(
                 Modifier.weight(1f),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
+                item(key = "new") {
+                    PickerNewRow(newLabel(query)) { creating = query.trim() }
+                }
+                if (shown.isEmpty()) {
+                    item(key = "empty") {
+                        Text(
+                            when {
+                                sorted.isEmpty() -> "Your library is empty. Create the first exercise above."
+                                query.isNotBlank() -> "No exercise matches “${query.trim()}”."
+                                else -> "No exercises here yet."
+                            },
+                            fontSize = 14.sp, color = C.Muted, modifier = Modifier.padding(vertical = 16.dp, horizontal = 4.dp),
+                        )
+                    }
+                }
                 items(shown, key = { it.id }) { e ->
                     val order = selected.indexOf(e.id)
                     CheckRow(
@@ -435,6 +459,7 @@ private fun BuilderStep(
     if (pickerForSingles) {
         ExercisePickerSheet(
             title = "Add exercises",
+            data = data,
             exercises = data.exercises,
             categories = data.categories,
             onDismiss = { pickerForSingles = false },
@@ -447,6 +472,7 @@ private fun BuilderStep(
     pickerForCycle?.let { cycleKey ->
         ExercisePickerSheet(
             title = "Add to cycle",
+            data = data,
             exercises = data.exercises,
             categories = data.categories,
             onDismiss = { pickerForCycle = null },
@@ -462,6 +488,7 @@ private fun BuilderStep(
     }
     if (showCycleSheet) {
         AddCycleSheet(
+            data = data,
             exercises = data.exercises,
             categories = data.categories,
             onDismiss = { showCycleSheet = false },
@@ -692,6 +719,7 @@ private fun CycleBlock(
 @Composable
 private fun ExercisePickerSheet(
     title: String,
+    data: AppData,
     exercises: List<Exercise>,
     categories: List<Category>,
     onDismiss: () -> Unit,
@@ -709,6 +737,13 @@ private fun ExercisePickerSheet(
     var eqFilter by remember { mutableStateOf<String?>(null) }
     val equipment = Repo.state.value.equipment
     val shown = searched.inCategory(catFilter).withEquipment(eqFilter)
+    var creating by remember { mutableStateOf<String?>(null) }
+    creating?.let { name ->
+        NewExerciseDialog(data, name, onDismiss = { creating = null }) { id ->
+            selected.add(id)
+            query = ""; catFilter = null; eqFilter = null
+        }
+    }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = C.Surface) {
         Column(
             Modifier
@@ -723,7 +758,7 @@ private fun ExercisePickerSheet(
             EquipmentFilterRow(equipment, searched.inCategory(catFilter), eqFilter, { eqFilter = it }, Modifier.padding(bottom = 8.dp), horizontalPadding = 0.dp)
             if (shown.isEmpty()) {
                 Text(
-                    if (query.isNotBlank()) "No exercise matches “${query.trim()}”." else "No exercises in this category yet.",
+                    if (query.isNotBlank()) "No exercise matches “${query.trim()}”." else "No exercises here yet.",
                     fontSize = 14.sp, color = C.Muted, modifier = Modifier.padding(vertical = 16.dp),
                 )
             }
@@ -731,6 +766,9 @@ private fun ExercisePickerSheet(
                 Modifier.weight(1f, fill = false),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
+                item(key = "new") {
+                    PickerNewRow(newLabel(query)) { creating = query.trim() }
+                }
                 items(shown, key = { it.id }) { e ->
                     CheckRow(
                         exercise = e,
@@ -754,6 +792,7 @@ private fun ExercisePickerSheet(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AddCycleSheet(
+    data: AppData,
     exercises: List<Exercise>,
     categories: List<Category>,
     onDismiss: () -> Unit,
@@ -773,6 +812,14 @@ private fun AddCycleSheet(
     var eqFilter by remember { mutableStateOf<String?>(null) }
     val equipment = Repo.state.value.equipment
     val shown = searched.inCategory(catFilter).withEquipment(eqFilter)
+    var creating by remember { mutableStateOf<String?>(null) }
+    creating?.let { name ->
+        NewExerciseDialog(data, name, onDismiss = { creating = null }) { id ->
+            order.add(id)
+            times[id] = DEFAULT_SECONDS
+            query = ""; catFilter = null; eqFilter = null
+        }
+    }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = C.Surface) {
         Column(
             Modifier
@@ -813,7 +860,7 @@ private fun AddCycleSheet(
             EquipmentFilterRow(equipment, searched.inCategory(catFilter), eqFilter, { eqFilter = it }, Modifier.padding(bottom = 8.dp), horizontalPadding = 0.dp)
             if (shown.isEmpty()) {
                 Text(
-                    if (query.isNotBlank()) "No exercise matches “${query.trim()}”." else "No exercises in this category yet.",
+                    if (query.isNotBlank()) "No exercise matches “${query.trim()}”." else "No exercises here yet.",
                     fontSize = 14.sp, color = C.Muted, modifier = Modifier.padding(vertical = 16.dp),
                 )
             }
@@ -821,6 +868,9 @@ private fun AddCycleSheet(
                 Modifier.weight(1f, fill = false),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
+                item(key = "new") {
+                    PickerNewRow(newLabel(query)) { creating = query.trim() }
+                }
                 items(shown, key = { it.id }) { e ->
                     val on = e.id in order
                     CheckRow(
@@ -856,6 +906,34 @@ private fun AddCycleSheet(
                 onClick = { onAdd(repeats, order.map { Step(it, times[it] ?: DEFAULT_SECONDS) }) },
                 enabled = order.isNotEmpty(),
                 modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+private fun newLabel(query: String): String {
+    val q = query.trim()
+    return if (q.isEmpty()) "New exercise" else "New exercise “$q”"
+}
+
+/**
+ * Creates an exercise without leaving the complex editor: the exercise editor opens
+ * full screen on top, and after saving the new exercise is selected.
+ */
+@Composable
+private fun NewExerciseDialog(data: AppData, initialName: String, onDismiss: () -> Unit, onCreated: (String) -> Unit) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false),
+    ) {
+        Box(Modifier.fillMaxSize().background(C.Bg)) {
+            ExerciseEditorScreen(
+                existing = null,
+                data = data,
+                onClose = onDismiss,
+                onEditEquipment = {},
+                initialName = initialName,
+                onSaved = onCreated,
             )
         }
     }
